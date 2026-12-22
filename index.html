@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>PinTide · 群公告时间线</title>
+  <link rel="stylesheet" href="src/style.css">
+  <script defer src="src/archive.js"></script>
+  <script defer src="src/demo.js"></script>
+  <script defer src="src/icons.js"></script>
+  <script defer src="src/app.js"></script>
+</head>
+<body>
+  <button id="shade" aria-label="收起侧栏" hidden></button>
+  <aside class="sidebar" id="sidebar" aria-label="筛选消息">
+    <div class="brand"><i data-icon="brand"></i>PinTide<button id="close-menu" class="icon-only" aria-label="收起侧栏" data-icon="close"></button></div>
+    <button class="group" id="group" title="切换会话">
+      <span class="group-avatar" data-icon="group"></span>
+      <span class="group-label"><strong id="chat-name"></strong><small id="chat-size"></small></span>
+      <i data-icon="switch"></i>
+    </button>
+    <nav id="views" aria-label="消息视图">
+      <div class="side-title">消息视图</div>
+      <button data-view="clues"><i data-icon="signal"></i>公告线索<span></span></button>
+      <button data-view="all"><i data-icon="chat"></i>全部消息<span></span></button>
+      <button data-view="pins"><i data-icon="pin"></i>置顶记录<span></span></button>
+      <button data-view="saved"><i data-icon="save"></i>我的摘录<span></span></button>
+    </nav>
+    <section class="people" aria-label="按发言人筛选">
+      <div class="side-title">发言人<button id="choose-people">筛选 <i data-icon="filter"></i></button></div>
+      <div id="people"></div>
+      <button id="more-people" hidden></button>
+    </section>
+    <footer>
+      <button id="help"><i data-icon="help"></i>使用说明</button>
+      <span><i data-icon="shield"></i>数据仅在本机处理</span>
+    </footer>
+  </aside>
+  <main>
+    <header class="top">
+      <button class="icon-only" id="open-menu" aria-label="打开筛选侧栏" data-icon="menu"></button>
+      <div class="heading"><h1 id="view-title">公告线索</h1><span id="demo-tag">示例数据</span></div>
+      <button class="button" id="export" aria-label="导出 Markdown"><i data-icon="download"></i><span>导出</span></button>
+      <button class="button primary" id="import" aria-label="导入 JSON"><i data-icon="upload"></i><span>导入 JSON</span></button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </header>
+    <div class="tools">
+      <label class="search"><i data-icon="search"></i><input id="query" type="search" maxlength="256" placeholder="搜索消息，空格分隔多个关键词" aria-label="搜索消息" autocomplete="off"><kbd>/</kbd></label>
+      <button class="button" id="dates" aria-label="按日期筛选"><i data-icon="calendar"></i><span>全部日期</span><i data-icon="chevron"></i></button>
+      <button class="button" id="order" aria-label="切换时间排序"><i data-icon="sort"></i><span>最新在前</span></button>
+    </div>
+    <div id="chips" hidden></div>
+    <div class="workspace">
+      <section id="stream" tabindex="0" aria-label="消息列表">
+        <div class="summary"><span id="counter" aria-live="polite"></span><button id="clue-help" title="了解识别规则" aria-label="了解识别规则" data-icon="info"></button></div>
+        <div id="list"></div>
+        <button id="load-more" class="button" hidden>加载更多</button>
+      </section>
+      <section id="detail" aria-label="消息详情"></section>
+    </div>
+  </main>
+  <div id="drop" hidden><i data-icon="upload"></i>松开以导入 Telegram JSON</div>
+  <dialog id="modal" aria-labelledby="modal-title">
+    <div class="dialog-head"><h2 id="modal-title"></h2><button id="dismiss" class="icon-only" data-icon="close" aria-label="关闭"></button></div>
+    <div id="modal-body"></div>
+    <div id="modal-actions"></div>
+  </dialog>
+  <div role="status" id="notice" hidden></div>
+  <noscript>需要在浏览器中启用 JavaScript。</noscript>
+</body>
+</html>
