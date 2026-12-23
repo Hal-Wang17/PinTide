@@ -3,6 +3,7 @@
 // All paths use the same 24-unit view box, including the two waves of the wordmark.
 const makeIcon = (() => {
   const paths = {
+    archive: 'M3 4h18v5H3z M5 9v11h14V9 M10 13h4',
     brand: 'M3 5.4 12 2l9 3.4v11L12 22l-9-5.6z M3 11q4-4 9 0t9 0 M3 15q4-4 9 0t9 0',
     switch: 'm8 9 4-4 4 4M8 15l4 4 4-4',
     search: 'M17.5 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM16 16l5 5',

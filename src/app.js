@@ -22,6 +22,7 @@
   let rendered = 0;
   let toastTimer;
   let loading = false;
+  let readingLibrary = false;
   const collections = new Map();
 
   function el(tag, className = '', text = '') {
@@ -76,8 +77,8 @@
       el('p', '', 'PinTide 根据置顶事件与关键词标出开放、暂停、固定时段等线索，跳过部分常见问句。标签描述单条消息，置顶记录只表示消息曾被置顶。请结合发言人、编辑时间和上下文核对。'),
       el('h3', '', '筛选与摘录'),
       el('p', '', '按 / 搜索，多个关键词用空格分开。点击发言人可多选，时间按本机时区显示。书签按钮可收集原文，导出时可选择摘录或当前结果。'),
-      el('h3', '', '数据保存在当前标签页'),
-      el('p', '', '仅展示带文字和有效时间的消息。刷新页面、关闭页面或更换文件后，导入内容与摘录将清空。请及时导出需要的内容。')
+      el('h3', '', '下次继续阅读'),
+      el('p', '', '在侧栏选择「本机快照 → 保存当前会话」。下次用同一浏览器打开页面，即可从快照恢复本次保存的记录和摘录。后续修改需要再次保存。清理浏览器站点数据会删除快照。')
     ], [button('知道了', 'button primary', () => modal.close())]);
   }
 
@@ -385,7 +386,7 @@
     }
   }
 
-  function openChat(source, allChats) {
+  function openChat(source, allChats, bookmarks) {
     const parsed = Archive.parseChat(source);
     if (!parsed.messages.length) {
       const message = '此会话中没有可显示的文字消息，请选择其他会话。';
@@ -397,7 +398,7 @@
     chats = allChats;
     current = source;
     chat = parsed;
-    if (!collections.has(source)) collections.set(source, new Set());
+    if (!collections.has(source)) collections.set(source, new Set(bookmarks));
     saved = collections.get(source);
     const counts = { clues: 0, pins: 0, all: chat.messages.length, saved: saved.size };
     for (const msg of chat.messages) {
@@ -477,17 +478,67 @@
     ]);
   }
 
-  function replaceArchive(available) {
+  function replaceArchive(available, bookmarks) {
     const proceed = () => {
       modal.close();
-      if (available.length === 1) openChat(available[0], available);
+      if (available.length === 1) openChat(available[0], available, bookmarks);
       else chooseChat(available);
     };
     if ([...collections.values()].some(set => set.size)) {
-      dialog('更换数据', [el('p', '', '当前文件中有已摘录的消息。切换文件后这些摘录会被清空，是否继续？')], [
+      dialog('更换数据', [el('p', '', '切换数据会清空当前页面的摘录。已存的本机快照可以随时恢复，是否继续？')], [
         button('取消', 'button', () => modal.close()), button('继续切换', 'button primary', proceed)
       ]);
     } else proceed();
+  }
+
+  async function useLibrary(action) {
+    if (readingLibrary) return;
+    readingLibrary = true;
+    const error = el('p', 'error');
+    const list = el('div', 'snapshot-list');
+    const info = el('p', '', '每次保存都会在此浏览器中创建一份独立快照，包含当前会话的 JSON 数据和摘录。需要保留后续改动时请再次保存。');
+    const save = button('保存当前会话', 'button primary', () => useLibrary('save'), 'save');
+    dialog('本机快照', [info, error, list], [save]);
+    save.disabled = true;
+    try {
+      if (action === 'save') await Snapshots.save(current, chat, saved, current === exampleChat);
+      if (action?.remove) await Snapshots.remove(action.remove);
+      if (action?.load) {
+        const record = await Snapshots.load(action.load);
+        if (record && modal.contains(list) && modal.open) {
+          replaceArchive([record.demo ? exampleChat : record.source], record.bookmarks);
+          return;
+        }
+        error.textContent = '此快照已被移除。';
+      }
+      const entries = await Snapshots.list();
+      if (!entries.length) list.append(el('h3', '', '还没有快照'));
+      for (const entry of entries) list.append(snapshotRow(entry));
+    } catch (reason) {
+      error.textContent = reason?.name === 'QuotaExceededError'
+        ? '浏览器的可用存储空间不足，请清理旧快照后重试。'
+        : '本机存储暂时不可用，可使用「导出」保存文字摘录。';
+    } finally {
+      readingLibrary = false;
+      save.disabled = false;
+    }
+  }
+
+  function snapshotRow(entry) {
+    const row = el('div', 'snapshot-row');
+    const info = el('div', 'snapshot-info');
+    const time = new Date(entry.time).toLocaleString('zh-CN', { hour12: false });
+    info.append(el('strong', 'truncate', entry.name + (entry.demo ? ' · 示例' : '')),
+      el('small', '', time + ' · ' + entry.count + ' 条消息 · ' + entry.bookmarks + ' 条摘录'));
+    const restore = button('恢复', '', () => useLibrary({ load: entry.id }));
+    const remove = button('删除', '', () => {
+      dialog('删除这份快照？', [el('h3', '', entry.name), el('p', '', '保存于 ' + time + '，删除后无法恢复。')], [
+        button('取消', 'button', () => useLibrary()),
+        button('删除快照', 'button danger', () => useLibrary({ remove: entry.id }))
+      ]);
+    });
+    row.append(info, restore, remove);
+    return row;
   }
 
   async function importFile(file) {
@@ -557,6 +608,7 @@
   $('close-menu').onclick = $('shade').onclick = () => menu(false);
   $('dismiss').onclick = () => modal.close();
   $('group').onclick = () => chooseChat(chats);
+  $('library').onclick = () => { menu(false); useLibrary(); };
   $('help').onclick = $('clue-help').onclick = showHelp;
   $('choose-people').onclick = $('more-people').onclick = showPeople;
   $('dates').onclick = showDates;

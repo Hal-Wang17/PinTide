@@ -73,3 +73,50 @@ test('同名不同编号的会话独立打开，旧数据不会混入', async ({
   await expect(page.locator('#modal')).not.toBeVisible();
   await expect(page.locator('#detail')).toContainText('不在导入记录中');
 });
+
+test('保存本机快照后重载页面，恢复原文与摘录并继续增量导入', async ({ page }) => {
+  await page.locator('#save-detail').click();
+  await page.locator('#library').click();
+  await expect(page.locator('#modal-body')).toContainText('还没有快照');
+  await page.getByRole('button', { name: '保存当前会话' }).click();
+  await expect(page.locator('.snapshot-row')).toContainText('2 条消息 · 1 条摘录');
+  await page.reload();
+  await expect(page.locator('#demo-tag')).toBeVisible();
+  await page.locator('#library').click();
+  await page.getByRole('button', { name: '恢复' }).click();
+  await expect(page.locator('#demo-tag')).toBeHidden();
+  await expect(page.locator('[data-view=saved] span')).toHaveText('1');
+  await merge(page, update);
+  await expect(page.locator('#chat-size')).toHaveText('4 条消息');
+  await page.locator('#library').click();
+  await page.getByRole('button', { name: '保存当前会话' }).click();
+  await expect(page.locator('.snapshot-row')).toHaveCount(2);
+  await page.locator('.snapshot-row').last().getByText('删除').click();
+  await page.getByRole('button', { name: '删除快照' }).click();
+  await expect(page.locator('.snapshot-row')).toHaveCount(1);
+  await expect(page.locator('.snapshot-row')).toContainText('4 条消息 · 1 条摘录');
+});
+
+test('本机存储被禁用时仍可阅读、检索和导出', async ({ page }) => {
+  await page.evaluate(() => Object.defineProperty(window, 'indexedDB', { value: undefined }));
+  await page.locator('#library').click();
+  await expect(page.locator('#modal .error')).toContainText('存储暂时不可用');
+  await page.locator('#dismiss').click();
+  await page.locator('#query').fill('场地');
+  await expect(page.locator('.message')).toHaveCount(1);
+  await page.locator('#export').click();
+  const download = page.waitForEvent('download');
+  await page.locator('#modal-actions .primary').click();
+  expect((await download).suggestedFilename()).toMatch(/PinTide-.*[.]md$/);
+});
+
+test('手机视图下切换原文和摘录，保留消息选中状态', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.open-message').first().click();
+  await page.locator('#save-detail').click();
+  await page.getByRole('button', { name: '返回消息列表' }).click();
+  await page.locator('#open-menu').click();
+  await page.locator('[data-view=saved]').click();
+  await expect(page.locator('.message')).toHaveCount(1);
+  await expect(page.locator('.open-message')).toContainText('场地检修');
+});
