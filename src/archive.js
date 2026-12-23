@@ -33,15 +33,21 @@ const Archive = (() => {
 
   // These labels pick out leads for a reader. They do not infer moderator roles or current status.
   const patterns = [
-    ['变更', /改为|改到|变更|延期|推迟|延后|提前至|取消|暂停|停用|关闭|停止|恢复|调整为|更正|reschedul|postponed|cancelled|suspended|reopened/i],
-    ['活动', /开始报名|开放.{0,6}(申请|报名|预约|注册)|报名[截开]|招募|截止|限时报名|征集|registration (opens|closes)|deadline/i],
+    ['时段', /(?:开放|暂停|受理|发放|发码).{0,6}时段|(?:每日|每天).{0,18}(?:开放|暂停|关闭)/],
+    ['暂停', /(?:尚未|未|没|暂不|不再)(?:重新)?(?:开放|开启|恢复)|(?:暂停|关闭|停止).{0,6}(?:受理|发放|发码|申请|报名|注册|预约|审核)/],
+    ['暂停', /(?:申请|报名|注册|预约|审核|发放|通道)(?:现已|已|暂时)?(?:暂停|关闭|停止|结束)/],
+    ['开放', /(?:开放|开启|恢复|开始).{0,6}(?:报名|申请|预约|注册|受理)|(?:报名|申请|预约|注册|通道)(?:现已|已|重新)?(?:开放|开启|恢复)/],
+    ['开放', /可以(?:通过.{1,8})?(?:报名|申请|预约|注册)了|registration opens|reopened/i],
+    ['变更', /改为|改到|变更|延期|推迟|延后|提前至|取消|暂停|停用|关闭$|停止|恢复|调整为|更正|reschedul|postponed|cancelled|suspended/i],
+    ['活动', /报名[截开]|招募|截止|限时报名|征集|registration closes|deadline/i],
     ['发布', /正式发布|上线了|更新日志|新版本|版本发布|已发布|changelog|release notes|now available/i],
     ['通知', /公告|通知|重要提醒|维护时间|请注意|温馨提示|announcement|scheduled maintenance/i]
   ];
 
   function classify(text) {
-    if (/[?？]\s*$/.test(text)) return '';
-    return patterns.find(([, rule]) => rule.test(text))?.[0] || '';
+    const line = text.trim();
+    if (/[?？]$|[吗么呢][。！!…]*$|^(请问|有人知道|什么时候|何时|是否)/.test(line)) return '';
+    return patterns.find(([, rule]) => rule.test(line))?.[0] || '';
   }
 
   function parseChat(chat) {

@@ -42,6 +42,40 @@ test('pin actions may precede their targets and do not become extra posts', () =
   assert.deepEqual(results(chat, { view: 'clues' }), ['15', '14', '12', '11']);
 });
 
+test('开放与暂停按消息时间排序，保留重开通知与原始回复', () => {
+  const chat = Archive.parseChat({ messages: [
+    post(1, '暂时关闭申请'), post(2, '报名暂停'),
+    post(3, '开启申请', { reply_to_message_id: 1 }),
+    post(4, '申请开放'), post(5, '需要名额的可以通过机器人申请了'),
+    post(6, '可以申请了'), post(7, '本期已恢复报名')
+  ] });
+  assert.deepEqual(results(chat, { view: 'clues' }), ['7', '6', '5', '4', '3', '2', '1']);
+  assert.deepEqual(chat.messages.map(m => m.label), [
+    '暂停', '暂停', '开放', '开放', '开放', '开放', '开放'
+  ]);
+  assert.equal(chat.byId.get('3').reply, '1');
+});
+
+test('未开放、日常时段和临时变更分开标注', () => {
+  const chat = Archive.parseChat({ messages: [
+    post(1, '暂时没开放申请通道'), post(2, '报名尚未开放'),
+    post(3, '每日 0 点到 10 点为暂停受理时段，请稍后重新申请。'),
+    post(4, '活动取消'), post(5, '今日停止发放名额')
+  ] });
+  assert.deepEqual(chat.messages.map(m => m.label), ['暂停', '暂停', '时段', '变更', '暂停']);
+});
+
+test('提问与关机等日常对话留在全文检索中，显式置顶仍优先展示', () => {
+  const chat = Archive.parseChat({ messages: [
+    post(1, '我把电脑关闭了'), post(2, '活动取消了吗'),
+    post(3, '请问什么时候开放申请'), post(4, '申请开放了吗？'),
+    post(5, '关闭浏览器再试一次'), post(6, '活动取消了吗？'),
+    { type: 'service', action: 'pin_message', message_id: 6 }
+  ] });
+  assert.deepEqual(results(chat, { view: 'clues' }), ['6']);
+  assert.deepEqual(results(chat, { query: '关闭' }), ['5', '1']);
+});
+
 test('most recent edit wins without moving the original post in the timeline', () => {
   const messages = [
     post(1, '时间调整为下午', { edited: '2026-03-12T13:00:00' }),

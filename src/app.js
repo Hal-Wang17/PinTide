@@ -7,7 +7,10 @@
   const narrow = matchMedia('(max-width: 1030px)');
   const viewButtons = [...document.querySelectorAll('[data-view]')];
   const titles = { clues: '公告线索', all: '全部消息', pins: '置顶记录', saved: '我的摘录' };
-  const tagColors = { '变更': 'orange', '发布': 'blue', '活动': 'purple', '通知': 'mint' };
+  const tagColors = {
+    '变更': 'orange', '发布': 'blue', '活动': 'purple', '通知': 'mint',
+    '开放': 'mint', '暂停': 'orange', '时段': 'blue'
+  };
   const weekdays = new Intl.DateTimeFormat('zh-CN', { weekday: 'short' });
   let chats = [exampleChat];
   let current;
