@@ -50,14 +50,19 @@ const Archive = (() => {
     return patterns.find(([, rule]) => rule.test(line))?.[0] || '';
   }
 
-  function parseChat(chat) {
-    const byId = new Map();
-    const pins = new Set();
+  function sameChat(a, b) {
+    const valid = id => (typeof id === 'string' || Number.isSafeInteger(id)) && /^-?[1-9][0-9]*$/.test(id);
+    return typeof a.type === 'string' && a.type.length > 0 && a.type === b.type
+      && valid(a.id) && valid(b.id) && String(a.id) === String(b.id);
+  }
+
+  // Keep the original export records so subsequent imports use the same edit timestamps.
+  function indexChat(chat, byId, pins) {
     for (const raw of chat.messages) {
       if (!raw || typeof raw !== 'object') continue;
       if (raw.action === 'pin_message') {
         const target = raw.message_id ?? raw.reply_to_message_id;
-        if (target != null) pins.add(String(target));
+        if (target != null) pins.set(String(target), raw);
         continue;
       }
       if (raw.type === 'service' || raw.id == null) continue;
@@ -68,6 +73,34 @@ const Archive = (() => {
       const edited = readDate(raw.edited_unixtime, raw.edited);
       const previous = byId.get(id);
       if (previous && (previous.edited ?? previous.sent) >= (edited ?? sent)) continue;
+      byId.set(id, { raw, text, sent, edited });
+    }
+  }
+
+  function mergeChat(base, incoming) {
+    if (!sameChat(base, incoming)) throw new Error('合并需要相同的会话类型和编号。');
+    const records = new Map();
+    const pins = new Map();
+    indexChat(base, records, pins);
+    const previous = new Map(records);
+    indexChat(incoming, records, pins);
+
+    const messages = [];
+    let updated = 0;
+    for (const [id, record] of records) {
+      if (previous.has(id) && previous.get(id) !== record) updated++;
+      messages.push(record.raw);
+    }
+    for (const pin of pins.values()) messages.push(pin);
+    const source = { ...base, name: asText(incoming.name) || base.name, messages };
+    return { source, added: records.size - previous.size, updated };
+  }
+
+  function parseChat(chat) {
+    const byId = new Map();
+    const pins = new Map();
+    indexChat(chat, byId, pins);
+    for (const [id, { raw, text, sent, edited }] of byId) {
       const name = asText(raw.from) || asText(raw.author) || '未知发言人';
       byId.set(id, {
         id, text, name, sent, edited,
@@ -134,7 +167,7 @@ const Archive = (() => {
     return lines.join('\n');
   }
 
-  return { chatsIn, parseChat, search, inView, markdown, dayKey, clock };
+  return { chatsIn, parseChat, sameChat, mergeChat, search, inView, markdown, dayKey, clock };
 })();
 
 if (typeof module !== 'undefined') module.exports = Archive;

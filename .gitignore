@@ -3,3 +3,8 @@ result.json
 ChatExport_*/
 DataExport_*/
 PinTide-*.md
+
+# Optional browser tests
+node_modules/
+playwright-report/
+test-results/

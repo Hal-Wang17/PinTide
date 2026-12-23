@@ -121,6 +121,48 @@ test('query, sender ID and inclusive local dates compose across duplicate displa
   assert.equal(chat.people.size, 2);
 });
 
+test('重复导入与乱序更新保留最新编辑、历史置顶和回复关系', () => {
+  const identity = { type: 'public_supergroup', id: 21, name: '城市共创' };
+  const old = { ...identity, messages: [
+    post(1, '暂时关闭报名'), post(2, '周日开场'),
+    { type: 'service', action: 'pin_message', message_id: 1 }
+  ] };
+  const update = { ...identity, id: '21', name: '城市共创组', messages: [
+    post(2, '周六开场', { edited: '2026-03-11T09:00:00' }),
+    post(3, '恢复报名', { reply_to_message_id: 1 }),
+    post(3, '恢复报名', { reply_to_message_id: 1 }),
+    { type: 'service', action: 'pin_message', message_id: 1 }
+  ] };
+  const first = Archive.mergeChat(old, update);
+  assert.equal(first.added, 1);
+  assert.equal(first.updated, 1);
+  const again = Archive.mergeChat(first.source, update);
+  assert.equal(again.added, 0);
+  assert.equal(again.updated, 0);
+  assert.equal(again.source.messages.length, 4);
+  const chat = Archive.parseChat(Archive.mergeChat(again.source, old).source);
+  assert.equal(chat.byId.get('2').text, '周六开场');
+  assert.equal(chat.byId.get('3').reply, '1');
+  assert.deepEqual(results(chat, { view: 'pins' }), ['1']);
+  assert.equal(old.messages[1].text, '周日开场');
+});
+
+test('同名异群、跨类型或缺失聊天编号时拒绝合并', () => {
+  const base = { type: 'private_group', id: 42, name: '同名', messages: [post(1, 'A')] };
+  for (const change of [{ id: 43 }, { id: null }, { id: '' }, { type: 'personal_chat' }]) {
+    assert.throws(() => Archive.mergeChat(base, { ...base, ...change }), /会话/);
+  }
+  assert.ok(!Archive.sameChat({ name: 'A' }, { name: 'A' }));
+});
+
+test('置顶事件与原消息分两次到达仍能关联', () => {
+  const base = { type: 'private_group', id: 9, messages: [post(1, '集合')] };
+  const pin = { type: 'service', action: 'pin_message', message_id: 7 };
+  const first = Archive.mergeChat(base, { ...base, messages: [pin] });
+  const last = Archive.mergeChat(first.source, { ...base, messages: [post(7, '地点')] });
+  assert.deepEqual(results(Archive.parseChat(last.source), { view: 'pins' }), ['7']);
+});
+
 test('only chosen messages enter Markdown and pasted HTML remains text', () => {
   const chat = Archive.parseChat({ name: '周末计划', messages: [
     post(1, '这条不应进入摘录'), post(2, '<img src=x>\n[链接](x)', { reply_to_message_id: 1 }),

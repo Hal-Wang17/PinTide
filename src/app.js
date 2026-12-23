@@ -70,8 +70,10 @@
     dialog('使用说明', [
       el('h3', '', '导入聊天记录'),
       el('p', '', '在 Telegram Desktop 打开目标群，点击右上角菜单，选择「导出聊天记录」，格式选 JSON。导出后将 result.json 拖入这里。完整账号导出也可按会话查看。'),
+      el('h3', '', '合并同一会话的新记录'),
+      el('p', '', '导入的文件中有类型和编号相同的会话时，选择「合并更新」保留原记录和摘录。同一条消息采用较新的编辑版本，置顶事件按目标编号合并。'),
       el('h3', '', '公告线索从哪里来？'),
-      el('p', '', 'PinTide 根据置顶事件和变更、发布、活动、通知等关键词筛选消息，跳过以问号结尾的关键词匹配。线索可能有误，置顶记录只表示消息曾被置顶。请结合发言人、编辑时间和上下文核对。'),
+      el('p', '', 'PinTide 根据置顶事件与关键词标出开放、暂停、固定时段等线索，跳过部分常见问句。标签描述单条消息，置顶记录只表示消息曾被置顶。请结合发言人、编辑时间和上下文核对。'),
       el('h3', '', '筛选与摘录'),
       el('p', '', '按 / 搜索，多个关键词用空格分开。点击发言人可多选，时间按本机时区显示。书签按钮可收集原文，导出时可选择摘录或当前结果。'),
       el('h3', '', '数据保存在当前标签页'),
@@ -453,6 +455,28 @@
     field.focus();
   }
 
+  function offerImport(available) {
+    const candidates = available.filter(source => Archive.sameChat(current, source));
+    if (candidates.length !== 1) return replaceArchive(available);
+    const incoming = candidates[0];
+    dialog('发现同一会话的新记录', [
+      el('h3', '', chat.name),
+      el('p', '', '合并会保留当前会话的摘录和历史消息，并采用较新的编辑版本。'),
+      el('p', '', '选择「打开新文件」可单独浏览这次导入的记录。')
+    ], [
+      button('打开新文件', 'button', () => replaceArchive(available)),
+      button('合并更新', 'button primary', () => {
+        const { source, added, updated } = Archive.mergeChat(current, incoming);
+        const index = chats.indexOf(current);
+        chats[index] = source;
+        collections.delete(current);
+        collections.set(source, saved);
+        openChat(source, chats);
+        toast('合并完成 · 新增 ' + added + ' 条 · 更新 ' + updated + ' 条');
+      })
+    ]);
+  }
+
   function replaceArchive(available) {
     const proceed = () => {
       modal.close();
@@ -477,7 +501,7 @@
     try {
       const text = await file.text();
       const data = JSON.parse(text.replace(/^\uFEFF/, ''));
-      replaceArchive(Archive.chatsIn(data));
+      offerImport(Archive.chatsIn(data));
     } catch (error) {
       if (error instanceof SyntaxError) toast('无法解析 JSON，请检查导出格式和文件完整性。');
       else toast(error.message || '导入失败，请重新选择文件。');
